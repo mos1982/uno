@@ -1,0 +1,601 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arduino Uno paneli</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #edf1f3;
+    --surface: #ffffff;
+    --surface-2: #f4f7f8;
+    --border: #c9d5db;
+    --text: #14232b;
+    --muted: #566b77;
+    --accent: #00747a;
+    --on-accent: #ffffff;
+    --o: #9a5b00;
+    --danger: #a3321f;
+    --ok: #1d7a3a;
+    --win: rgba(0, 116, 122, .14);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #10191f;
+      --surface: #182630;
+      --surface-2: #1d2e3a;
+      --border: #2c3e4a;
+      --text: #e6eef2;
+      --muted: #93a7b3;
+      --accent: #3cc4c0;
+      --on-accent: #06292b;
+      --o: #f0b35a;
+      --danger: #ff8d7a;
+      --ok: #6fd391;
+      --win: rgba(60, 196, 192, .18);
+    }
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); }
+  body {
+    margin: 0;
+    font: 16px/1.5 system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    color: var(--text);
+    background: var(--bg);
+  }
+  .app { max-width: 760px; margin: 0 auto; padding: 20px 16px 40px; }
+
+  header { display: flex; flex-wrap: wrap; gap: 12px 24px; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+  h1 { font-size: 1.4rem; line-height: 1.2; margin: 0; font-weight: 650; letter-spacing: -.01em; }
+  .sub { margin: 2px 0 0; color: var(--muted); font-size: .9rem; }
+  .conn { display: flex; align-items: center; gap: 10px; }
+  .state { display: flex; align-items: center; gap: 8px; font-size: .9rem; color: var(--muted); }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+  .dot.on { background: var(--ok); }
+
+  button { font: inherit; cursor: pointer; }
+  button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .btn {
+    border: 1px solid var(--border); background: var(--surface); color: var(--text);
+    padding: 8px 14px; border-radius: 8px;
+  }
+  .btn:hover { border-color: var(--accent); }
+  .btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+
+  .notice { border: 1px solid var(--danger); color: var(--danger); background: var(--surface); padding: 12px 14px; border-radius: 8px; margin-bottom: 16px; font-size: .95rem; }
+  .notice[hidden] { display: none; }
+
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 16px; }
+  .tab {
+    background: none; border: none; color: var(--muted); padding: 10px 14px;
+    border-bottom: 3px solid transparent; margin-bottom: -1px; font-weight: 550;
+  }
+  .tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+  .panel[hidden] { display: none; }
+
+  /* Sohbet */
+  .log {
+    display: flex; flex-direction: column; gap: 8px;
+    min-height: 300px; max-height: 56vh; overflow-y: auto;
+    padding: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+  }
+  .msg { max-width: 82%; padding: 8px 12px; border-radius: 14px; overflow-wrap: anywhere; white-space: pre-wrap; }
+  .msg.bot { align-self: flex-start; background: var(--surface-2); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+  .msg.me { align-self: flex-end; background: var(--accent); color: var(--on-accent); border-bottom-right-radius: 4px; }
+  .msg.sys { align-self: flex-start; max-width: 100%; padding: 0 4px; color: var(--muted); font-size: .84rem; }
+  .empty { margin: auto; max-width: 36ch; text-align: center; color: var(--muted); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+  .chip { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 999px; padding: 4px 12px; font-size: .88rem; }
+  .chip:hover { border-color: var(--accent); }
+  .row { display: flex; gap: 8px; }
+  .row input {
+    flex: 1; min-width: 0; font: inherit; padding: 10px 12px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--surface); color: var(--text);
+  }
+  .hint { color: var(--muted); font-size: .85rem; margin: 10px 0 0; }
+
+  /* XOX */
+  .xox { display: grid; grid-template-columns: minmax(0, 330px) 1fr; gap: 20px; align-items: start; }
+  @media (max-width: 620px) { .xox { grid-template-columns: 1fr; } }
+  .board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; max-width: 330px; }
+  .cell {
+    aspect-ratio: 1; display: grid; place-items: center; position: relative;
+    background: var(--surface); border: 2px solid var(--border); border-radius: 10px;
+    font-size: clamp(2rem, 9vw, 3rem); font-weight: 700; color: var(--text);
+  }
+  .cell .n { position: absolute; top: 6px; left: 9px; font-size: .75rem; font-weight: 500; color: var(--muted); }
+  .cell.x { color: var(--accent); }
+  .cell.o { color: var(--o); }
+  .cell.win { background: var(--win); border-color: var(--accent); }
+  .cell.free.live { cursor: pointer; }
+  .cell.free.live:hover { border-color: var(--accent); background: var(--surface-2); }
+  .cell:disabled { cursor: default; }
+  .status { font-size: 1.15rem; font-weight: 600; margin: 0 0 6px; min-height: 1.7em; }
+  .note { color: var(--muted); font-size: .88rem; white-space: pre-line; margin: 0 0 14px; min-height: 1.4em; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+  /* Tas-kagit-makas */
+  .rps-moves { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; max-width: 480px; }
+  .move {
+    padding: 18px 8px; border-radius: 12px; border: 2px solid var(--border); background: var(--surface);
+    font-size: 1.15rem; font-weight: 650; color: var(--text); display: grid; gap: 2px; justify-items: center;
+  }
+  .move small { font-weight: 500; color: var(--muted); font-size: .8rem; }
+  .move:not(:disabled):hover { border-color: var(--accent); background: var(--surface-2); }
+  .move:disabled { opacity: .55; cursor: not-allowed; }
+  .round { font-size: 1.15rem; font-weight: 600; margin: 18px 0 2px; min-height: 1.7em; }
+  .round-sub { color: var(--muted); font-size: .9rem; margin: 0 0 18px; min-height: 1.4em; }
+  .score { display: flex; gap: 28px; margin: 0 0 20px; }
+  .score div { display: grid; }
+  .score b { font-size: 2rem; line-height: 1.1; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .score span { color: var(--muted); font-size: .85rem; }
+  .score .me b { color: var(--accent); }
+  .score .uno b { color: var(--o); }
+  .learn { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; max-width: 480px; margin-bottom: 14px; }
+  .learn h2 { font-size: 1rem; margin: 0 0 2px; font-weight: 650; }
+  .learn p { margin: 0 0 8px; color: var(--muted); font-size: .85rem; }
+  .spark { width: 100%; height: auto; display: block; }
+  .spark .grid { stroke: var(--border); stroke-width: 1; stroke-dasharray: 4 4; }
+  .spark .line { fill: none; stroke: var(--o); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+  .spark text { fill: var(--muted); font-size: 8px; }
+  .hist { display: flex; flex-wrap: wrap; gap: 4px; max-width: 480px; margin: 0 0 8px; min-height: 26px; }
+  .hist span { width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; font-size: .78rem; font-weight: 700; border: 1.5px solid var(--border); color: var(--muted); }
+  .hist .w { color: var(--accent); border-color: var(--accent); }
+  .hist .l { color: var(--o); border-color: var(--o); }
+
+  /* Ham cikti */
+  .raw {
+    margin: 0 0 12px; padding: 12px; height: 340px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+    font: .85rem/1.45 ui-monospace, Consolas, "Courier New", monospace;
+  }
+</style>
+</head>
+<body>
+<main class="app">
+  <header>
+    <div>
+      <h1>Arduino Uno paneli</h1>
+      <p class="sub">USB ile bağlı kartla sohbet et ya da XOX oyna.</p>
+    </div>
+    <div class="conn">
+      <span class="state"><span id="dot" class="dot"></span><span id="state">Bağlı değil</span></span>
+      <button id="connectBtn" class="btn primary" type="button">Bağlan</button>
+    </div>
+  </header>
+
+  <div id="unsupported" class="notice" hidden>
+    Bu tarayıcı USB seri bağlantıyı desteklemiyor. Bilgisayarda Chrome, Edge veya Opera ile aç (Firefox ve Safari desteklemez).
+  </div>
+  <div id="errorBox" class="notice" role="alert" hidden></div>
+
+  <nav class="tabs" role="tablist" aria-label="Bölümler">
+    <button class="tab" role="tab" id="t-chat" aria-selected="true" aria-controls="p-chat" type="button">Sohbet</button>
+    <button class="tab" role="tab" id="t-xox" aria-selected="false" aria-controls="p-xox" type="button">XOX</button>
+    <button class="tab" role="tab" id="t-tkm" aria-selected="false" aria-controls="p-tkm" type="button">Taş-kağıt-makas</button>
+    <button class="tab" role="tab" id="t-raw" aria-selected="false" aria-controls="p-raw" type="button">Ham çıktı</button>
+  </nav>
+
+  <!-- Sohbet -->
+  <section class="panel" id="p-chat" role="tabpanel" aria-labelledby="t-chat">
+    <div class="log" id="chatLog" aria-live="polite">
+      <p class="empty" id="chatEmpty">Bağlan’a bas, açılan listeden Arduino’nu seç. Arduino IDE’deki Seri Monitör kapalı olmalı.</p>
+    </div>
+    <div class="chips" id="chips">
+      <button class="chip" type="button" data-cmd="yardim">yardim</button>
+      <button class="chip" type="button" data-cmd="liste">liste</button>
+      <button class="chip" type="button" data-cmd="skor">skor</button>
+      <button class="chip" type="button" data-cmd="egit">egit</button>
+    </div>
+    <form class="row" id="chatForm" autocomplete="off">
+      <input id="chatInput" type="text" placeholder="Bir şey yaz…" aria-label="Mesaj">
+      <button class="btn primary" type="submit">Gönder</button>
+    </form>
+    <p class="hint">Öğretmek için: <b>ogret 3 sag ol kanka</b> (3 numaralı niyete yeni cümle) ya da <b>duzelt 7</b> (son cümlenin niyetini düzelt).</p>
+  </section>
+
+  <!-- XOX -->
+  <section class="panel" id="p-xox" role="tabpanel" aria-labelledby="t-xox" hidden>
+    <div class="xox">
+      <div class="board" id="board" aria-label="XOX tahtası"></div>
+      <div>
+        <p class="status" id="xoxStatus" aria-live="polite">XOX sketch’i yüklüyse bağlanınca burada görünür.</p>
+        <p class="note" id="xoxNote"></p>
+        <div class="actions">
+          <button class="btn" type="button" data-xox="n">Yeni oyun</button>
+          <button class="btn" type="button" data-xox="x">İlk ben başlarım (X)</button>
+          <button class="btn" type="button" data-xox="o">İlk Uno başlasın (O)</button>
+          <button class="btn" type="button" data-xox="e">Rastgele rakiple test</button>
+          <button class="btn" type="button" data-xox="t" id="retrainBtn">Yeniden eğit</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Tas-kagit-makas -->
+  <section class="panel" id="p-tkm" role="tabpanel" aria-labelledby="t-tkm" hidden>
+    <div class="rps-moves">
+      <button class="move" type="button" data-m="t" disabled>Taş<small>t</small></button>
+      <button class="move" type="button" data-m="k" disabled>Kağıt<small>k</small></button>
+      <button class="move" type="button" data-m="m" disabled>Makas<small>m</small></button>
+    </div>
+    <p class="round" id="tkRound" aria-live="polite">Oyun sketch’i yüklüyse bağlanınca oynayabilirsin.</p>
+    <p class="round-sub" id="tkSub"></p>
+    <div class="score">
+      <div class="me"><b id="sMe">0</b><span>Sen</span></div>
+      <div><b id="sDraw">0</b><span>Berabere</span></div>
+      <div class="uno"><b id="sUno">0</b><span>Uno</span></div>
+    </div>
+    <div class="learn">
+      <h2>Uno seni ne kadar tahmin ediyor?</h2>
+      <p id="learnNote">Birkaç tur oyna, grafik burada belirir.</p>
+      <svg class="spark" id="spark" viewBox="0 0 300 100" role="img" aria-label="Tahmin isabeti grafiği"></svg>
+    </div>
+    <div class="hist" id="hist" aria-label="Son turlar"></div>
+    <p class="hint">K = kazandın, Y = yenildin, B = berabere. Klavyeden de oynayabilirsin: t, k, m.</p>
+    <div class="actions" style="margin-top:12px"><button class="btn" type="button" id="forgetBtn">Alışkanlıklarımı unut</button></div>
+  </section>
+
+  <!-- Ham cikti -->
+  <section class="panel" id="p-raw" role="tabpanel" aria-labelledby="t-raw" hidden>
+    <pre class="raw" id="raw" tabindex="0" aria-label="Seri port çıktısı"></pre>
+    <form class="row" id="rawForm" autocomplete="off">
+      <input id="rawInput" type="text" placeholder="Doğrudan seri porta gönder…" aria-label="Seri porta gönderilecek metin">
+      <button class="btn primary" type="submit">Gönder</button>
+    </form>
+  </section>
+</main>
+
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const enc = new TextEncoder();
+
+  let port = null, reader = null, writer = null, readDone = null;
+  let connected = false;
+  let kind = '';   // 'chat' | 'games' | 'xox' (hangi sketch yuklu)
+  let mode = '';   // games sketch'inde aktif oyun: 'xox' | 'tkm'
+  let lineBuf = '';
+
+  // ---------- Arayuz yardimcilari ----------
+  function showError(msg) { const b = $('#errorBox'); b.textContent = msg; b.hidden = !msg; }
+
+  function setConnected(on) {
+    connected = on;
+    $('#dot').classList.toggle('on', on);
+    $('#state').textContent = on ? 'Bağlı (9600 baud)' : 'Bağlı değil';
+    $('#connectBtn').textContent = on ? 'Bağlantıyı kes' : 'Bağlan';
+    $('#connectBtn').classList.toggle('primary', !on);
+    xox.refresh(); tkm.render();
+  }
+
+  function selectTab(name) {
+    document.querySelectorAll('.tab').forEach((x) => x.setAttribute('aria-selected', String(x.id === 't-' + name)));
+    document.querySelectorAll('.panel').forEach((p) => { p.hidden = p.id !== 'p-' + name; });
+  }
+  // Oyun sketch'i yukluyken sekme acinca ilgili oyuna gec
+  function openTab(name) {
+    selectTab(name);
+    if (connected && kind === 'games') {
+      if (name === 'xox' && mode !== 'xox') send('xox');
+      if (name === 'tkm' && mode !== 'tkm') send('tkm');
+    }
+  }
+  document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => openTab(t.id.slice(2))));
+
+  // ---------- Seri baglanti ----------
+  async function connect() {
+    showError('');
+    try {
+      port = await navigator.serial.requestPort();
+      await port.open({ baudRate: 9600 });
+    } catch (e) {
+      port = null;
+      if (e && e.name === 'NotFoundError') return;   // kullanici listeyi kapatti
+      showError('Bağlanılamadı: ' + (e && e.message ? e.message : e) + '. Arduino IDE’deki Seri Monitör açıksa kapat, sonra tekrar dene.');
+      return;
+    }
+    writer = port.writable.getWriter();
+    reader = port.readable.getReader();
+    lineBuf = ''; kind = ''; mode = '';
+    xox.reset(); tkm.reset();
+    setConnected(true);
+    chat.sys('Bağlandı. Kart yeniden başlıyor, birkaç saniye bekle…');
+    readDone = readLoop();
+  }
+
+  async function readLoop() {
+    const dec = new TextDecoder('utf-8');
+    try {
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        if (value) feed(dec.decode(value, { stream: true }));
+      }
+    } catch (e) {
+      showError('Bağlantı koptu: ' + (e && e.message ? e.message : e));
+    } finally {
+      try { reader.releaseLock(); } catch (_) {}
+    }
+    await cleanup();
+  }
+
+  async function cleanup() {
+    if (!port) return;
+    try { writer.releaseLock(); } catch (_) {}
+    try { await port.close(); } catch (_) {}
+    port = null; reader = null; writer = null;
+    setConnected(false);
+  }
+
+  async function disconnect() {
+    try { await reader.cancel(); } catch (_) {}
+    await readDone;
+  }
+
+  $('#connectBtn').addEventListener('click', () => (connected ? disconnect() : connect()));
+
+  if ('serial' in navigator) {
+    navigator.serial.addEventListener('disconnect', (e) => { if (e.target === port) { showError('USB kablosu çıkarıldı.'); } });
+  } else {
+    $('#unsupported').hidden = false;
+    $('#connectBtn').disabled = true;
+  }
+
+  async function send(text) {
+    if (!connected || !writer) return false;
+    try { await writer.write(enc.encode(text + '\n')); return true; }
+    catch (e) { showError('Gönderilemedi: ' + (e && e.message ? e.message : e)); return false; }
+  }
+
+  // ---------- Gelen veriyi satirlara bol ----------
+  function feed(chunk) {
+    raw.add(chunk);
+    lineBuf += chunk;
+    const parts = lineBuf.split('\n');
+    lineBuf = parts.pop();
+    for (const p of parts) onLine(p.replace(/\r$/, ''));
+  }
+  function onLine(line) {
+    let m;
+    if (/^Sohbete hazirim/.test(line)) { kind = 'chat'; selectTab('chat'); }
+    else if ((m = line.match(/^Mod: (.+)$/))) { kind = 'games'; mode = /^XOX/.test(m[1]) ? 'xox' : 'tkm'; selectTab(mode); }
+    else if (kind === '' && /^Egitim basliyor: \d+ oyun/.test(line)) { kind = 'xox'; selectTab('xox'); }
+    else if (kind === '' && /^Yeni oyun\. Sen/.test(line)) { kind = 'xox'; selectTab('xox'); }
+    if (kind !== 'games' && kind !== 'xox') chat.handle(line);
+    xox.handle(line);
+    tkm.handle(line);
+  }
+
+  // ---------- Ham cikti ----------
+  const raw = {
+    el: $('#raw'),
+    add(t) {
+      this.el.textContent = (this.el.textContent + t).slice(-20000);
+      this.el.scrollTop = this.el.scrollHeight;
+    },
+  };
+  $('#rawForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const v = $('#rawInput').value;
+    if (!v) return;
+    if (await send(v)) $('#rawInput').value = '';
+    else showError('Önce bağlan.');
+  });
+
+  // ---------- Sohbet ----------
+  const chat = {
+    log: $('#chatLog'),
+    SYS: /^(\s+tur \d+|Egitim|Bitti|Model EEPROM|Sohbete hazirim|Puanlar|Kullanim|\[puanlar|\d = |Tamam, ogrendim|Cumle bos)/,
+    add(cls, text) {
+      const e = $('#chatEmpty'); if (e) e.remove();
+      const d = document.createElement('div');
+      d.className = 'msg ' + cls;
+      d.textContent = text;
+      this.log.appendChild(d);
+      this.log.scrollTop = this.log.scrollHeight;
+    },
+    sys(t) { this.add('sys', t); },
+    handle(line) {
+      if (!line.trim()) return;
+      this.add(this.SYS.test(line) ? 'sys' : 'bot', line.trim());
+    },
+  };
+  async function sendChat(text) {
+    if (!connected) { showError('Önce Bağlan’a bas.'); return; }
+    showError('');
+    chat.add('me', text);
+    await send(text);
+  }
+  $('#chatForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const v = $('#chatInput').value.trim();
+    if (!v) return;
+    $('#chatInput').value = '';
+    await sendChat(v);
+  });
+  $('#chips').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-cmd]');
+    if (b) sendChat(b.dataset.cmd);
+  });
+
+  // ---------- XOX ----------
+  const WIN_LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  const xox = {
+    board: Array(9).fill(''),   // '', 'X', 'O'
+    active: false,
+    rows: [],
+    cells: [],
+    init() {
+      const host = $('#board');
+      for (let i = 0; i < 9; i++) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'cell';
+        b.addEventListener('click', () => this.play(i));
+        host.appendChild(b);
+        this.cells.push(b);
+      }
+      this.render();
+    },
+    reset() {
+      this.board = Array(9).fill(''); this.active = false; this.rows = [];
+      this.status('Kart başlatılıyor…'); this.note('');
+      this.render();
+    },
+    status(t) { $('#xoxStatus').textContent = t; },
+    note(t) { $('#xoxNote').textContent = t; },
+    refresh() { this.render(); },
+    render() {
+      const win = new Set();
+      for (const [a, b, c] of WIN_LINES) {
+        if (this.board[a] && this.board[a] === this.board[b] && this.board[b] === this.board[c]) { win.add(a); win.add(b); win.add(c); }
+      }
+      this.cells.forEach((el, i) => {
+        const v = this.board[i];
+        const free = !v;
+        const live = free && this.active && connected;
+        el.className = 'cell' + (v === 'X' ? ' x' : v === 'O' ? ' o' : '') + (free ? ' free' : '') + (live ? ' live' : '') + (win.has(i) ? ' win' : '');
+        el.disabled = !live;
+        el.replaceChildren();
+        if (v) el.textContent = v;
+        else { const n = document.createElement('span'); n.className = 'n'; n.textContent = String(i + 1); el.appendChild(n); }
+        el.setAttribute('aria-label', v ? (i + 1) + '. kare: ' + v : (i + 1) + '. kare: boş');
+      });
+    },
+    async play(i) {
+      if (!this.active || !connected || this.board[i]) return;
+      this.active = false;
+      this.status('Uno düşünüyor…');
+      this.render();
+      await send(String(i + 1));
+    },
+    end(msg) { this.active = false; this.status(msg); this.render(); },
+    handle(l) {
+      // Tahta satirlari: " X | O | 3"
+      const m = l.match(/^\s*([XO1-9])\s*\|\s*([XO1-9])\s*\|\s*([XO1-9])\s*$/);
+      if (m) {
+        this.rows.push([m[1], m[2], m[3]]);
+        if (this.rows.length === 3) {
+          this.board = this.rows.flat().map((c) => (c === 'X' || c === 'O' ? c : ''));
+          this.rows = [];
+          this.render();
+        }
+        return;
+      }
+      if (/^-{3}\+-{3}\+-{3}$/.test(l.trim()) || !l.trim()) return;
+      this.rows = [];
+
+      let r;
+      if (/^Egitim basliyor/.test(l)) this.status('Uno kendi kendine oynayarak öğreniyor. Bu 1–2 dakika sürebilir.');
+      else if ((r = l.match(/^\s*oyun (\d+)/))) this.status('Eğitim sürüyor: ' + r[1] + ' oyun oynandı.');
+      else if (/^Egitim bitti/.test(l)) this.status('Eğitim bitti, model EEPROM’a kaydedildi.');
+      else if (/^Rastgele oyuncuya/.test(l)) this.note('Rastgele oyuncuya karşı test:');
+      else if (/^\s*[XO] olarak:/.test(l)) this.note(($('#xoxNote').textContent + '\n' + l.trim()).trim());
+      else if (/^Model EEPROM/.test(l)) this.status('Model EEPROM’dan yüklendi.');
+      else if (/^Yeni oyun\. Sen/.test(l)) { this.status(/X'sin/.test(l) ? 'Yeni oyun. Sen X’sin.' : 'Yeni oyun. Sen O’sun.'); this.active = false; }
+      else if ((r = l.match(/^Hamlem: (\d)/))) this.status('Uno ' + r[1] + '. kareyi seçti.');
+      else if (/^Senin siran/.test(l)) { this.active = true; this.status('Senin sıran, bir kare seç.'); this.render(); }
+      else if (/^Orasi dolu/.test(l)) { this.active = true; this.status('Orası dolu, başka kare seç.'); this.render(); }
+      else if (/^Berabere/.test(l)) this.end('Berabere!');
+      else if (/^Sen kazandin/.test(l)) this.end('Sen kazandın!');
+      else if (/^Ben kazandim/.test(l)) this.end('Uno kazandı!');
+    },
+  };
+  // ---------- Tas-kagit-makas ----------
+  const MOVE = { Tas: 0, Kagit: 1, Makas: 2 };
+  const MOVE_TR = { Tas: 'Taş', Kagit: 'Kağıt', Makas: 'Makas' };
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  const tkm = {
+    active: false,
+    hist: [],            // { res: 'w'|'l'|'d', hit: bool }
+    score: [0, 0, 0],    // sen, berabere, Uno
+    reset() { this.active = false; this.hist = []; this.score = [0, 0, 0]; this.say('Oyun sketch’i yüklüyse bağlanınca oynayabilirsin.', ''); this.render(); },
+    say(a, b) { $('#tkRound').textContent = a; $('#tkSub').textContent = b; },
+    handle(l) {
+      let r;
+      if ((r = l.match(/^Sen: (Tas|Kagit|Makas), Uno: (Tas|Kagit|Makas) -> .*\(tahmin: (dogru|yanlis)\)$/))) {
+        const h = MOVE[r[1]], a = MOVE[r[2]];
+        const res = h === a ? 'd' : (a === (h + 1) % 3 ? 'l' : 'w');
+        const hit = r[3] === 'dogru';
+        this.hist.push({ res, hit });
+        this.say(res === 'w' ? 'Sen kazandın!' : res === 'l' ? 'Uno kazandı!' : 'Berabere!',
+          'Sen ' + MOVE_TR[r[1]] + ', Uno ' + MOVE_TR[r[2]] + ' oynadı.' + (hit ? ' Uno bunu tahmin etmişti.' : ''));
+        this.active = false;
+      } else if ((r = l.match(/^Skor: sen (\d+), uno (\d+), berabere (\d+)/))) {
+        this.score = [+r[1], +r[3], +r[2]];
+      } else if (/^Hamlen\?/.test(l)) {
+        this.active = true;
+      } else if (/^Tas-Kagit-Makas basladi/.test(l) || /^Unuttum/.test(l)) {
+        this.hist = []; this.say('Bir hamle seç.', '');
+      } else return;
+      this.render();
+    },
+    render() {
+      const on = this.active && connected;
+      document.querySelectorAll('.move').forEach((b) => { b.disabled = !on; });
+      $('#sMe').textContent = this.score[0];
+      $('#sDraw').textContent = this.score[1];
+      $('#sUno').textContent = this.score[2];
+      const h = $('#hist'); h.replaceChildren();
+      for (const x of this.hist.slice(-24)) {
+        const s = document.createElement('span');
+        s.className = x.res;
+        s.textContent = x.res === 'w' ? 'K' : x.res === 'l' ? 'Y' : 'B';
+        s.title = x.res === 'w' ? 'Kazandın' : x.res === 'l' ? 'Yenildin' : 'Berabere';
+        h.appendChild(s);
+      }
+      this.spark();
+    },
+    spark() {
+      const svg = $('#spark'); svg.replaceChildren();
+      const el = (n, a) => { const e = document.createElementNS(SVGNS, n); for (const k in a) e.setAttribute(k, a[k]); svg.appendChild(e); return e; };
+      const X0 = 30, X1 = 294, Y0 = 84, Y1 = 8;                 // %0 -> Y0, %100 -> Y1
+      const y = (p) => Y0 - (p / 100) * (Y0 - Y1);
+      el('line', { class: 'grid', x1: X0, x2: X1, y1: y(33.3), y2: y(33.3) });
+      [['100%', 100], ['33%', 33.3], ['0%', 0]].forEach(([t, p]) => { el('text', { x: 0, y: y(p) + 3 }).textContent = t; });
+      const n = this.hist.length;
+      const note = $('#learnNote');
+      if (n < 2) { note.textContent = 'Birkaç tur oyna, grafik burada belirir.'; return; }
+      const avg = this.hist.map((_, i) => {
+        const w = this.hist.slice(Math.max(0, i - 9), i + 1);
+        return (100 * w.filter((q) => q.hit).length) / w.length;
+      }).slice(-40);
+      const last = this.hist.slice(-10);
+      note.textContent = 'Son ' + last.length + ' turun ' + last.filter((q) => q.hit).length + '’inde Uno hamleni doğru tahmin etti. Kesikli çizgi şans düzeyi.';
+      const pts = avg.map((v, i) => (X0 + (i / (avg.length - 1)) * (X1 - X0)).toFixed(1) + ',' + y(v).toFixed(1)).join(' ');
+      el('polyline', { class: 'line', points: pts });
+    },
+  };
+  function playTkm(k) {
+    if (!tkm.active || !connected) return;
+    tkm.active = false; tkm.render();
+    send(k);
+  }
+  document.querySelectorAll('.move').forEach((b) => b.addEventListener('click', () => playTkm(b.dataset.m)));
+  document.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.target.matches('input, textarea')) return;
+    if ($('#p-tkm').hidden) return;
+    const k = e.key.toLowerCase();
+    if (k === 't' || k === 'k' || k === 'm') playTkm(k);
+  });
+  $('#forgetBtn').addEventListener('click', () => {
+    if (!connected) { showError('Önce Bağlan’a bas.'); return; }
+    if (window.confirm('Uno’nun senin hakkında öğrendikleri silinsin mi?')) send('unut');
+  });
+
+  xox.init();
+  document.querySelectorAll('[data-xox]').forEach((b) => b.addEventListener('click', () => {
+    if (!connected) { showError('Önce Bağlan’a bas.'); return; }
+    showError('');
+    if (b.dataset.xox === 't' && !window.confirm('Uno’nun öğrendikleri silinip sıfırdan eğitilecek. Devam edilsin mi?')) return;
+    if (b.dataset.xox === 'e') xox.note('');
+    send(b.dataset.xox);
+  }));
+})();
+</script>
+</body>
+</html>
