@@ -67,6 +67,9 @@
 
   .notice { border: 1px solid var(--danger); color: var(--danger); background: var(--surface); padding: 12px 14px; border-radius: 8px; margin-bottom: 16px; font-size: .95rem; }
   .notice[hidden] { display: none; }
+  .banner { border: 1px solid var(--accent); background: var(--surface); padding: 12px 14px; border-radius: 8px; margin-bottom: 16px; font-weight: 600; }
+  .banner[hidden] { display: none; }
+  .raw-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
 
   .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 16px; }
   .tab {
@@ -171,6 +174,7 @@
     Bu tarayıcı USB seri bağlantıyı desteklemiyor. Bilgisayarda Chrome, Edge veya Opera ile aç (Firefox ve Safari desteklemez).
   </div>
   <div id="errorBox" class="notice" role="alert" hidden></div>
+  <div id="learnBanner" class="banner" role="status" hidden></div>
 
   <nav class="tabs" role="tablist" aria-label="Bölümler">
     <button class="tab" role="tab" id="t-chat" aria-selected="true" aria-controls="p-chat" type="button">Sohbet</button>
@@ -241,6 +245,11 @@
 
   <!-- Ham cikti -->
   <section class="panel" id="p-raw" role="tabpanel" aria-labelledby="t-raw" hidden>
+    <div class="raw-actions">
+      <button class="btn" type="button" data-raw-cmd="kumanda">Kumandayı öğret</button>
+      <button class="btn" type="button" data-raw-cmd="ir">IR kodlarını göster / gizle</button>
+      <button class="btn" type="button" data-raw-cmd="kumandasifirla">Varsayılan kumanda</button>
+    </div>
     <pre class="raw" id="raw" tabindex="0" aria-label="Seri port çıktısı"></pre>
     <form class="row" id="rawForm" autocomplete="off">
       <input id="rawInput" type="text" placeholder="Doğrudan seri porta gönder…" aria-label="Seri porta gönderilecek metin">
@@ -368,7 +377,30 @@
     if (kind !== 'games' && kind !== 'xox') chat.handle(line);
     xox.handle(line);
     tkm.handle(line);
+    remoteLine(line);
   }
+
+  // ---------- Kumanda ogretme uyarisi ----------
+  const KEY_TR = { 'YENI OYUN': 'Yeni oyun', 'OYUN DEGISTIR': 'Oyun değiştir', 'TARAF (X/O)': 'Taraf (X/O)' };
+  let bannerTimer = 0;
+  function banner(text, ms) {
+    const b = $('#learnBanner');
+    clearTimeout(bannerTimer);
+    b.textContent = text; b.hidden = !text;
+    if (text && ms) bannerTimer = setTimeout(() => { b.hidden = true; }, ms);
+  }
+  function remoteLine(line) {
+    let r;
+    if ((r = line.match(/^Kumanda: (.+) tusuna bas$/))) banner('Kumandada “' + (KEY_TR[r[1]] || r[1]) + '” tuşuna bas.');
+    else if (/^Kumanda: bu tus zaten/.test(line)) banner('Bu tuş zaten kullanıldı, kumandada başka bir tuşa bas.');
+    else if (/^Kumanda ogrenildi/.test(line)) banner('Kumanda öğrenildi ve kaydedildi.', 4000);
+    else if (/^Kumanda ogretme iptal/.test(line)) banner('Kumanda öğretme iptal edildi.', 3000);
+  }
+  document.querySelectorAll('[data-raw-cmd]').forEach((b) => b.addEventListener('click', () => {
+    if (!connected) { showError('Önce Bağlan’a bas.'); return; }
+    showError('');
+    send(b.dataset.rawCmd);
+  }));
 
   // ---------- Ham cikti ----------
   const raw = {
